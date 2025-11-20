@@ -1,0 +1,2404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Bulletproof v16 Calculators – Persistent State</title>
+
+<style>
+  .brew-calculators{
+    font-family:Arial,sans-serif;
+    background:#f7f7f7;
+    padding:20px;
+    border-radius:8px;
+    max-width:1100px;
+    margin:0 auto;
+    box-shadow:0 4px 6px rgba(0,0,0,0.1);
+  }
+  .tab-header{
+    display:flex;
+    justify-content:space-around;
+    align-items:center;
+    margin-bottom:25px;
+    border-bottom:2px solid #ddd;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  .tab{
+    flex:1 1 22%;
+    text-align:center;
+    padding:10px;
+    cursor:pointer;
+    border-radius:6px 6px 0 0;
+    background:#f0f0f0;
+    transition:.3s;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    font-weight:bold;
+    color:#333;
+    border-bottom:3px solid transparent;
+  }
+  .tab img{
+    width:30px;
+    height:30px;
+  }
+  .tab.active{
+    background:#fff;
+    box-shadow:0 -2px 6px rgba(0,0,0,0.1);
+  }
+  .tab:hover{
+    background:#e9e9e9;
+  }
+
+  /* Active tab underline & text color per section */
+  .tab[data-tab="mash"].active{
+    color:#00A7E1;
+    border-bottom-color:#00A7E1;
+  }
+  .tab[data-tab="boil"].active{
+    color:#12284B;
+    border-bottom-color:#12284B;
+  }
+  .tab[data-tab="ferment"].active{
+    color:#4A752E;
+    border-bottom-color:#4A752E;
+  }
+  .tab[data-tab="fining"].active{
+    color:#74D455;
+    border-bottom-color:#74D455;
+  }
+
+  .tab-content{display:none;}
+  .tab-content.active{display:block;animation:fadeIn .4s ease;}
+  @keyframes fadeIn{
+    from{opacity:0;transform:translateY(10px);}
+    to{opacity:1;transform:translateY(0);}
+  }
+
+  .process-aid-calculator{
+    border-radius:8px;
+    padding:20px;
+    transition:background-color .3s ease;
+  }
+  .mash-header{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:20px;
+  }
+  .mash-header img{
+    width:45px;
+    height:45px;
+  }
+  .mash-header h3{
+    margin:0;
+    font-size:28px;
+    font-weight:bold;
+    letter-spacing:1px;
+  }
+  .mash-grid{
+    display:flex;
+    flex-wrap:wrap;
+    gap:20px;
+  }
+  .mash-col{
+    background:#fff;
+    border-radius:8px;
+    padding:20px;
+    flex:1;
+    box-shadow:0 2px 5px rgba(0,0,0,0.05);
+    min-height:260px;
+    display:flex;
+    flex-direction:column;
+  }
+  .mash-col h4{
+    text-align:center;
+    margin:0 0 15px;
+    color:#333;
+    font-size:18px;
+  }
+  .skeleton{
+    background:#e3e3e3;
+    border-radius:4px;
+    height:16px;
+    margin:10px 0;
+    opacity:.5;
+  }
+  .placeholder,
+  .resultsPlaceholder{
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+    margin-top:5px;
+  }
+  label{
+    display:block;
+    margin-bottom:8px;
+    color:#333;
+    font-size:14px;
+    font-weight:bold;
+  }
+  input,select{
+    width:100%;
+    padding:10px;
+    margin-bottom:15px;
+    border-radius:5px;
+    border:1px solid #ccc;
+    font-size:14px;
+  }
+  .button-row{
+    display:flex;
+    justify-content:space-between;
+    gap:10px;
+    margin-top:auto;
+  }
+  button{
+    color:white;
+    border:none;
+    cursor:pointer;
+    font-size:14px;
+    padding:12px 24px;
+    border-radius:4px;
+    flex:1;
+    transition:background-color .2s ease;
+    height:48px;
+    background:#4CAF50;
+  }
+  button:not(.clear-button):hover{
+    background:#45a049;
+  }
+  .clear-button{
+    background:#f44336;
+  }
+  .clear-button:hover{
+    background:#d32f2f;
+  }
+  .gray-text{
+    color:#888;
+    font-size:12px;
+    margin-top:8px;
+  }
+
+  .results-block{
+    text-align:center;
+    line-height:1.25;
+  }
+  .results-meta{
+    font-size:13px;
+    color:#555;
+    font-style:italic;
+    margin-top:2px;
+    margin-bottom:10px;
+  }
+  .results-section{
+    margin-top:10px;
+    margin-bottom:4px;
+  }
+  .results-subheading{
+    font-size:15px;
+    margin-bottom:2px;
+  }
+  .results-main{
+    font-size:22px;
+    font-weight:bold;
+    margin:4px 0;
+  }
+  .results-sub{
+    font-size:13px;
+    color:#777;
+    font-style:italic;
+    line-height:1.2;
+    margin:1px 0;
+  }
+
+  .resultsContent{
+    display:flex;
+    flex-direction:column;
+    height:100%;
+  }
+  .resultsContent .button-row{
+    margin-top:auto;
+  }
+
+  .more-info-link-container{
+    text-align:center;
+    font-size:14px;
+    margin-top:10px;
+  }
+  .more-info-link-container a{
+    text-decoration:underline;
+    display:inline-block;
+    margin:2px 0;
+    color:#2e7d32; /* keep links green */
+  }
+
+  /* Pills */
+  .aid-pills{
+    margin-bottom:16px;
+  }
+  .aid-pill-row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  .aid-pill{
+    border-radius:999px;
+    border:1px solid #c0c0c0;
+    padding:6px 12px;
+    font-size:13px;
+    background:#e0e0e0;
+    cursor:pointer;
+    transition:background .2s,color .2s,border-color .2s,box-shadow .2s;
+    color:#333;
+  }
+  .aid-pill:hover{
+    border-color:#999;
+    background:#d5d5d5;
+  }
+  .theme-mash .aid-pill.active{
+    background:#00A7E1;
+    color:#fff;
+    border-color:#00A7E1;
+    box-shadow:0 0 0 2px rgba(0,167,225,0.25);
+  }
+  .theme-boil .aid-pill.active{
+    background:#12284B;
+    color:#fff;
+    border-color:#12284B;
+    box-shadow:0 0 0 2px rgba(18,40,75,0.25);
+  }
+  .theme-ferment .aid-pill.active{
+    background:#4A752E;
+    color:#fff;
+    border-color:#4A752E;
+    box-shadow:0 0 0 2px rgba(74,117,46,0.25);
+  }
+  .theme-fining .aid-pill.active{
+    background:#74D455;
+    color:#fff;
+    border-color:#74D455;
+    box-shadow:0 0 0 2px rgba(116,212,85,0.25);
+  }
+
+  .usageSlider{
+    width:100%;
+  }
+
+  .sliderTopLabels{
+    display:flex;
+    justify-content:space-between;
+    font-size:11px;
+    color:#555;
+    margin-top:6px;
+    margin-bottom:2px;
+  }
+  .sliderLabelGroup{
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+  }
+  .sliderLabelGroup.max{
+    align-items:flex-end;
+  }
+  .sliderLabelArrow{
+    font-size:11px;
+    line-height:1;
+    margin-top:1px;
+  }
+
+  .usageDisplay{
+    font-size:13px;
+    color:#333;
+    margin-top:4px;
+    display:none;
+  }
+
+  .sliderWrapper{
+    position:relative;
+    margin-top:2px;
+    margin-bottom:32px;
+  }
+
+  .sliderTooltip{
+    position:absolute;
+    top:22px;
+    transform:translateX(-50%);
+    display:flex;
+    flex-direction:column-reverse;
+    align-items:center;
+    pointer-events:none;
+  }
+  .sliderTooltip-value{
+    background:#333;
+    color:#fff;
+    font-size:11px;
+    padding:2px 6px;
+    border-radius:4px;
+    white-space:nowrap;
+  }
+  .sliderTooltip-arrow{
+    width:0;
+    height:0;
+    border-left:5px solid transparent;
+    border-right:5px solid transparent;
+    border-bottom:5px solid #333;
+    margin-bottom:2px;
+  }
+
+  @media(max-width:900px){
+    .mash-grid{flex-direction:column;}
+    .tab{flex:1 1 45%;}
+    .button-row{flex-direction:column;}
+  }
+
+  .theme-mash .process-aid-calculator{
+    background:#e6f8fd;
+  }
+  .theme-mash .mash-header h3{
+    color:#00A7E1;
+  }
+
+  .theme-boil .process-aid-calculator{
+    background:#e9ebf1;
+    color:#12284B;
+  }
+  .theme-boil .mash-header h3{
+    color:#12284B;
+  }
+
+  /* FERMENT – neutral body text (no green body copy) */
+  .theme-ferment .process-aid-calculator{
+    background:#edf4eb;
+    color:#12284B;
+  }
+  .theme-ferment .mash-header h3{
+    color:#4A752E;
+  }
+
+  /* FINING: neutral text color (no green text blocks) */
+  .theme-fining .process-aid-calculator{
+    background:#effbea;
+    color:#12284B;
+  }
+  .theme-fining .mash-header h3{
+    color:#12284B;
+  }
+
+  /* ------- CLAREX BLOCK (scoped) ------- */
+  .clarex-wrapper{
+    margin-top:10px;
+  }
+  .clarex-wrap{
+    width:100%;
+    background:#ffffff;
+    border-radius:14px;
+    box-shadow:0 12px 30px rgba(0,0,0,.08);
+    overflow:hidden;
+    border:1px solid #e5e7eb;
+    color:#1f2937; /* force neutral text color inside Clarex */
+  }
+  .clarex-header{
+    background:linear-gradient(180deg,#0077c8,#045e9b);
+    color:#fff;
+    padding:10px 14px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .clarex-header-left h1{
+    margin:0;
+    font-size:18px;
+    font-weight:700;
+  }
+  .clarex-logos{
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .clarex-logos .divider{
+    opacity:.8;
+    font-weight:700;
+    letter-spacing:.02em;
+  }
+  .clarex-logos img{
+    display:block;
+    height:40px;
+    object-fit:contain;
+    background:transparent;
+  }
+  .clarex-grid{
+    display:grid;
+    grid-template-columns:1.4fr .9fr;
+  }
+  @media (max-width:900px){
+    .clarex-grid{grid-template-columns:1fr;}
+  }
+  .clarex-colL{padding:12px;border-right:1px solid #e5e7eb;}
+  .clarex-colR{padding:12px;}
+  .clarex-panel{
+    background:#ffffff;
+    border-radius:14px;
+    border:1px solid #e5e7eb;
+    box-shadow:0 4px 16px rgba(0,0,0,.06);
+    overflow:hidden;
+  }
+  .clarex-section{
+    padding:10px 12px;
+  }
+  .clarex-section.title{
+    background:#f5f7fb;
+    border-bottom:1px solid #e5e7eb;
+    font-weight:700;
+  }
+  .clarex-row{
+    display:grid;
+    grid-template-columns:1fr 220px;
+    gap:10px;
+    align-items:center;
+    padding:8px 12px;
+    border-bottom:1px solid #e5e7eb;
+  }
+  .clarex-row:last-child{border-bottom:none;}
+  .clarex-label{
+    color:#6b7280;
+    font-size:13px;
+  }
+  .clarex-field{
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .clarex-field input,
+  .clarex-field select{
+    width:100%;
+    padding:8px 10px;
+    border-radius:10px;
+    border:1px solid #cfe3f3;
+    background:#f7fbff;
+    outline:none;
+  }
+  .clarex-field input:focus,
+  .clarex-field select:focus{
+    border-color:#008ecc;
+    box-shadow:0 0 0 3px rgba(0,142,204,.18);
+  }
+  .clarex-unit{
+    font-size:13px;
+    color:#6b7280;
+  }
+  .clarex-row-helper{
+    display:grid;
+    grid-template-columns:1fr 220px;
+    gap:10px;
+    align-items:flex-start;
+    padding:6px 12px 10px 12px;
+    border-bottom:1px solid #e5e7eb;
+  }
+  .clarex-row-helper .clarex-label{visibility:hidden;}
+  .clarex-helper{
+    font-size:12px;
+    color:#6b7280;
+    text-align:left;
+  }
+  .clarex-kv{
+    width:100%;
+    border-collapse:separate;
+    border-spacing:0;
+  }
+  .clarex-kv thead th{
+    background:#0c65a8;
+    color:#fff;
+    text-align:left;
+    padding:8px 10px;
+    border-right:1px solid rgba(255,255,255,.2);
+    font-size:13px;
+  }
+  .clarex-kv thead th:last-child{border-right:none;}
+  .clarex-kv tbody td{
+    padding:8px 10px;
+    border-bottom:1px solid #e5e7eb;
+    vertical-align:middle;
+    font-size:13px;
+  }
+  .clarex-kv tbody tr:nth-child(even){
+    background:#f3f8fd;
+  }
+  .clarex-kv .key{width:60%;}
+  .clarex-kv .val{text-align:right;}
+  .clarex-kv .val strong{
+    display:block;
+    font-size:15px;
+    font-weight:600;
+  }
+  .clarex-kv .val .sub{
+    display:block;
+    font-size:11px;
+    opacity:.9;
+    margin-top:2px;
+    white-space:nowrap;
+  }
+
+  #dosageTable tbody tr[data-type="A"],
+  #dosageTable tbody tr[data-type="C"]{
+    background:#ffffff;
+  }
+
+  #dosageTable tbody tr{
+    transition:background-color .25s ease,opacity .25s ease,box-shadow .25s ease,font-weight .25s ease;
+  }
+  #dosageTable tbody tr:not(.active){opacity:.72;}
+  #dosageTable tbody tr.active{
+    background:#E1E8F2 !important;
+    box-shadow:inset 3px 0 0 #0b79c9;
+  }
+  #dosageTable tbody tr.active .key{font-weight:700;}
+  #dosageTable tbody tr.active .val{font-weight:700;}
+  #dosageTable tbody tr.active .val strong{font-weight:900;}
+  #dosageTable tbody tr.active .val .sub{opacity:1;}
+
+  .clarex-foot{
+    padding:10px 0 12px;
+    color:#6b7280;
+    font-size:11px;
+  }
+
+  #g_total_row,
+  #ml_total_row,
+  #ml_per_hl_row,
+  #ml_per_gal_row{
+    background:#ffffff;
+  }
+
+  /* EXTRA MOBILE TIGHTENING JUST FOR CLAREX */
+  @media (max-width:600px){
+    .clarex-wrap{
+      overflow:visible; /* prevent right-side clipping */
+    }
+    .clarex-header{
+      flex-direction:column;
+      align-items:flex-start;
+      gap:6px;
+    }
+    .clarex-logos{
+      justify-content:flex-start;
+      flex-wrap:wrap;
+    }
+    .clarex-colL{
+      border-right:none;
+      border-bottom:1px solid #e5e7eb;
+    }
+    .clarex-row,
+    .clarex-row-helper{
+      grid-template-columns:1fr;
+    }
+    .clarex-row .clarex-field,
+    .clarex-row-helper .clarex-helper{
+      margin-top:4px;
+    }
+    .clarex-kv{
+      table-layout:fixed;
+      width:100%;
+    }
+    .clarex-kv th,
+    .clarex-kv td{
+      word-wrap:break-word;
+      white-space:normal;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="brew-calculators">
+  <div class="tab-header">
+    <div class="tab active" data-tab="mash">
+      <img src="https://rahrbsg.com/wp-content/uploads/2025/11/MASH.png" alt="Mash Icon">MASH
+    </div>
+    <div class="tab" data-tab="boil">
+      <img src="https://rahrbsg.com/wp-content/uploads/2025/11/Boil-Icon-1.png" alt="Boil Icon">BOIL
+    </div>
+    <div class="tab" data-tab="ferment">
+      <img src="https://rahrbsg.com/wp-content/uploads/2025/11/FERMENT.png" alt="Ferment Icon">FERMENT
+    </div>
+    <div class="tab" data-tab="fining">
+      <img src="https://rahrbsg.com/wp-content/uploads/2025/11/BRITE.png" alt="Fining Icon">FINING
+    </div>
+  </div>
+
+  <div id="mash" class="tab-content theme-mash active"></div>
+  <div id="boil" class="tab-content theme-boil"></div>
+  <div id="ferment" class="tab-content theme-ferment"></div>
+  <div id="fining" class="tab-content theme-fining"></div>
+</div>
+
+<script>
+document.querySelectorAll(".tab").forEach(t=>{
+  t.addEventListener("click",()=>{
+    const target = t.dataset.tab;
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".tab-content").forEach(c=>c.classList.remove("active"));
+    t.classList.add("active");
+    document.getElementById(target).classList.add("active");
+  });
+});
+
+/* ==== DATA ==== */
+
+/* MASH (mL/kg) */
+const mashData = {
+  "Amylo 300":       { minRate: 0.25, maxRate: 1.2,  link: "https://rahrbsg.com/amylo-300-1-kg/" },
+  "Bioferm LC":      { minRate: 0.15, maxRate: 1.5,  link: "https://rahrbsg.com/kerry-bioferm-lc-alpha-amylase-1-kg/" },
+  "Bioglucanase GB": { minRate: 0.05, maxRate: 0.15, link: "https://rahrbsg.com/bioglucanase-gb-4-kg/" },
+  "Bioglucanase TX": { minRate: 0.10, maxRate: 0.25, link: "https://rahrbsg.com/bioglucanase-tx-4-kg/" },
+  "Hitempase 2XL":   { minRate: 0.50, maxRate: 1.0,  link: "https://rahrbsg.com/hitempase-2xl-1-kg/" },
+  "Promalt":         { minRate: 0.25, maxRate: 5.0,  link: "https://rahrbsg.com/kerry-promalt-295tr-1kg/" }
+};
+
+/* BOIL (mL/hL or g/hL) */
+const boilData = {
+  "Whirlfloc (G or T)": {
+    minRate: 2.0,
+    maxRate: 5.0,
+    defaultRate: 3.5,
+    unitLabel: "g/hL",
+    resultType: "g",
+    links: [
+      { label: "Whirlfloc G", url: "https://rahrbsg.com/whirlfloc-g-5-lb/" },
+      { label: "Whirlfloc T", url: "https://rahrbsg.com/whirlfloc-t-5-lb/" }
+    ]
+  },
+  "Fermcap S": {
+    minRate: 1.0,
+    maxRate: 8.0,
+    defaultRate: 4.0,
+    unitLabel: "mL/hL",
+    resultType: "mL",
+    links: [{ label: "Fermcap S", url: "https://rahrbsg.com/fermcap-s-1-kg/" }]
+  },
+  "Fermcap AT": {
+    minRate: 1.0,
+    maxRate: 6.0,
+    defaultRate: 3.0,
+    unitLabel: "mL/hL",
+    resultType: "mL",
+    links: [{ label: "Fermcap AT", url: "https://rahrbsg.com/fermcap-at-1-kg/" }]
+  },
+  "Fermcap Eco": {
+    minRate: 1.0,
+    maxRate: 8.0,
+    defaultRate: 4.0,
+    unitLabel: "mL/hL",
+    resultType: "mL",
+    links: [{ label: "Fermcap Eco", url: "https://rahrbsg.com/fermcap-eco-3-5-kg" }]
+  },
+  "Yeastex 61": {
+    minRate: 4.0,
+    maxRate: 10.0,
+    defaultRate: 7.0,
+    unitLabel: "g/hL",
+    resultType: "g",
+    links: [{ label: "Yeastex 61", url: "https://rahrbsg.com/yeastex-61-5-lb/" }]
+  },
+  "Yeastex 82": {
+    minRate: 3.0,
+    maxRate: 5.0,
+    defaultRate: 4.0,
+    unitLabel: "g/hL",
+    resultType: "g",
+    links: [{ label: "Yeastex 82", url: "https://rahrbsg.com/yeastex-82-5-lb/" }]
+  },
+  "N-Pure": {
+    minRate: 150.0,
+    maxRate: 320.0,
+    defaultRate: 235.0,
+    unitLabel: "g/hL",
+    resultType: "g",
+    links: [{ label: "N-Pure", url: "https://rahrbsg.com/pathfinder-n-pure-nutrient-1-kg/" }]
+  }
+};
+
+/* FERMENT – standard aids (Amylo 300, Biomatex; Clarex separate) */
+const fermentData = {
+  "Amylo 300": {
+    minRate: 1.0,
+    maxRate: 4.0,
+    defaultRate: 2.5,
+    unitLabel: "mL/hL",
+    resultType: "mL",
+    links: [{ label: "Amylo 300", url: "https://rahrbsg.com/amylo-300-1-kg/" }]
+  },
+  "Biomatex L ALDC": {
+    minRate: 1.0,
+    maxRate: 5.0,
+    defaultRate: 3.0,
+    unitLabel: "mL/hL",
+    resultType: "mL",
+    links: [{ label: "Biomatex L ALDC", url: "https://rahrbsg.com/kerry-biomatex-l-aldc-1-kg/" }]
+  }
+};
+
+/* FINING – includes Chitosan */
+const finingData = {
+  "Alginex": {
+    minRate: 0.35,
+    maxRate: 1.75,
+    defaultRate: 1.1,
+    unitLabel: "mL/hL",
+    resultType: "mL",
+    links: [{ label: "Alginex", url: "https://rahrbsg.com/alginex-1-l/" }]
+  },
+  "Biofine Clear": {
+    minRate: 0.02,
+    maxRate: 0.20,
+    defaultRate: 0.12,
+    unitLabel: "L/hL",
+    resultType: "L",
+    links: [{ label: "Biofine Clear", url: "https://rahrbsg.com/biofine-clear-1-kg/" }]
+  },
+  "Britesorb A100": {
+    minRate: 25.0,
+    maxRate: 60.0,
+    defaultRate: 42.5,
+    unitLabel: "g/hL",
+    resultType: "g",
+    links: [{ label: "Britesorb A100", url: "https://rahrbsg.com/hydrogel-britesorb-a100-chillgarde-50-lb/" }]
+  },
+  "Britesorb D300": {
+    minRate: 40.0,
+    maxRate: 80.0,
+    defaultRate: 60.0,
+    unitLabel: "g/hL",
+    resultType: "g",
+    links: [{ label: "Britesorb D300", url: "https://rahrbsg.com/britesorb-d300-40-lb/" }]
+  },
+  "Britesorb XLC": {
+    minRate: 23.0,
+    maxRate: 31.0,
+    defaultRate: 27.0,
+    unitLabel: "g/hL",
+    resultType: "g",
+    links: [{ label: "Britesorb XLC", url: "https://rahrbsg.com/xerogel-britesorb-xlc-lucilite-xlc-15-kg/" }]
+  },
+  "Chitosan": {
+    minRate: 150.0,
+    maxRate: 200.0,
+    defaultRate: 175.0,
+    unitLabel: "mL/hL",
+    resultType: "mL",
+    links: [
+      { label: "Chitosan (Fungal)", url: "https://rahrbsg.com/fungal-vegan-chitosan-1l/" },
+      { label: "Chitosan (Shellfish)", url: "https://rahrbsg.com/chitosan-liquid-fining-1-liter/" }
+    ]
+  }
+};
+
+const BBL_TO_HL = 1.17348;
+const ML_PER_USGAL = 3785.41;
+const L_PER_USGAL = 3.78541;
+const LB_PER_G = 0.0022046226;
+
+function fix1(n){return parseFloat(n).toFixed(1);}
+function fix2(n){return parseFloat(n).toFixed(2);}
+
+const tpl = `
+  <div class="process-aid-calculator">
+    <div class="mash-header">
+      <img src="ICON" alt="Process Icon">
+      <h3>TITLE</h3>
+    </div>
+    <div class="aid-pills"></div>
+    <div class="mash-grid">
+      <div class="mash-col step1"></div>
+      <div class="mash-col step2"></div>
+      <div class="mash-col step3" style="display:none;"></div>
+    </div>
+  </div>`;
+
+/* ===== MASH (mL/kg) with per-aid persistence ===== */
+function initMash(el, data){
+  el.innerHTML = tpl.replace("ICON","https://rahrbsg.com/wp-content/uploads/2025/11/MASH.png")
+                    .replace("TITLE","MASH");
+
+  const calc     = el.querySelector(".process-aid-calculator");
+  const pillsBox = el.querySelector(".aid-pills");
+  const s1       = el.querySelector(".step1");
+  const s2       = el.querySelector(".step2");
+
+  pillsBox.innerHTML = `
+    <div class="aid-pill-row">
+      ${Object.keys(data).map(name=>`<button class="aid-pill" data-aid="${name}">${name}</button>`).join("")}
+    </div>
+  `;
+
+  s1.innerHTML = `
+    <h4>Input Details</h4>
+    <div class="mash-step1-inner" style="display:none;">
+      <label>Grist Weight:</label>
+      <input type="number" class="inputPrimary">
+      <select class="unitPrimary">
+        <option value="kg">kg</option>
+        <option value="lb">lbs</option>
+      </select>
+
+      <div class="usage-rate-block">
+        <div style="font-size:14px;font-weight:bold;margin-top:4px;">
+          Adjust Your Usage Rate for <span class="selected-aid-label">...</span>
+          <span style="font-size:11px;font-style:italic;font-weight:normal;margin-left:4px;color:#000;">(optional)</span>
+        </div>
+        <div class="usageRangeText" style="font-size:12px;color:#333;margin-top:2px;margin-bottom:4px;"></div>
+
+        <div class="sliderTopLabels">
+          <div class="sliderLabelGroup min">
+            <div class="sliderMinLabel">Min</div>
+            <div class="sliderLabelArrow">▼</div>
+          </div>
+          <div class="sliderLabelGroup max">
+            <div class="sliderMaxLabel">Max</div>
+            <div class="sliderLabelArrow">▼</div>
+          </div>
+        </div>
+
+        <div class="sliderWrapper">
+          <input type="range" class="usageSlider" min="0" max="1" step="0.05" value="0">
+          <div class="sliderTooltip">
+            <div class="sliderTooltip-value"></div>
+            <div class="sliderTooltip-arrow"></div>
+          </div>
+        </div>
+
+        <div class="usageDisplay">
+          Usage rate: <span class="usageValue">-</span> <span class="usageUnit">mL/kg</span>
+        </div>
+      </div>
+
+      <div class="button-row" style="margin-top:12px;">
+        <button class="calcBtn">Calculate Dosage</button>
+      </div>
+    </div>
+    <div class="mash-step1-placeholder" style="font-size:13px;color:#555;text-align:center;margin-top:8px;">
+      Select a process aid above to begin.
+    </div>
+  `;
+
+  s2.innerHTML = `
+    <h4>Results</h4>
+    <div class="resultsPlaceholder">
+      <div class="skeleton"></div>
+    </div>
+    <div class="resultsContent results-block" style="display:none;">
+      <div class="results-meta">
+        (Grist Weight: <span class="results-grist-value"></span> <span class="results-grist-unit"></span>)
+      </div>
+
+      <div class="results-section">
+        <div class="results-subheading">
+          <strong>Suggested <span class="results-aid-name"></span> Dosage Range:</strong>
+        </div>
+        <div class="results-main">
+          <span class="results-range-min"></span> – <span class="results-range-max"></span> mL
+        </div>
+        <div class="results-sub">
+          = <span class="results-range-min-L"></span> – <span class="results-range-max-L"></span> L
+        </div>
+        <div class="results-sub">
+          = <span class="results-range-min-G"></span> – <span class="results-range-max-G"></span> US gal
+        </div>
+      </div>
+
+      <div class="results-section">
+        <div class="results-subheading">
+          <strong>Dosage at <span class="results-usage-rate"></span> Usage Rate:</strong>
+        </div>
+        <div class="results-main">
+          <span class="results-dose-total"></span> mL
+        </div>
+        <div class="results-sub">
+          = <span class="results-dose-L"></span> L
+        </div>
+        <div class="results-sub">
+          = <span class="results-dose-G"></span> US gal
+        </div>
+      </div>
+
+      <div class="more-info-link-container" style="display:none;"></div>
+      <div class="button-row">
+        <button class="clear-button clearBtn">Clear Calculator</button>
+      </div>
+    </div>
+  `;
+
+  const pills             = el.querySelectorAll(".aid-pill");
+  const step1Inner        = el.querySelector(".mash-step1-inner");
+  const step1Placeholder  = el.querySelector(".mash-step1-placeholder");
+  const selectedAidLabel  = el.querySelector(".selected-aid-label");
+  const usageRangeText    = el.querySelector(".usageRangeText");
+  const slider            = el.querySelector(".usageSlider");
+  const tooltip           = el.querySelector(".sliderTooltip");
+  const tooltipValue      = el.querySelector(".sliderTooltip-value");
+  const sliderMinLabel    = el.querySelector(".sliderMinLabel");
+  const sliderMaxLabel    = el.querySelector(".sliderMaxLabel");
+  const inputPrimary      = el.querySelector(".inputPrimary");
+  const unitPrimary       = el.querySelector(".unitPrimary");
+  const calcBtn           = el.querySelector(".calcBtn");
+
+  const rp                = el.querySelector(".resultsPlaceholder");
+  const rc                = el.querySelector(".resultsContent");
+  const moreInfoContainer = el.querySelector(".more-info-link-container");
+  const clearBtn          = el.querySelector(".clearBtn");
+
+  const resGristValue = el.querySelector(".results-grist-value");
+  const resGristUnit  = el.querySelector(".results-grist-unit");
+  const resAidName    = el.querySelector(".results-aid-name");
+  const resRangeMin   = el.querySelector(".results-range-min");
+  const resRangeMax   = el.querySelector(".results-range-max");
+  const resRangeMinL  = el.querySelector(".results-range-min-L");
+  const resRangeMaxL  = el.querySelector(".results-range-max-L");
+  const resRangeMinG  = el.querySelector(".results-range-min-G");
+  const resRangeMaxG  = el.querySelector(".results-range-max-G");
+  const resUsageRate  = el.querySelector(".results-usage-rate");
+  const resDoseTotal  = el.querySelector(".results-dose-total");
+  const resDoseL      = el.querySelector(".results-dose-L");
+  const resDoseG      = el.querySelector(".results-dose-G");
+
+  let currentAid = null;
+  const aidStates = {};
+
+  function computeAlignedRange(rawMin, rawMax){
+    const step=0.05;
+    let min=Math.round(rawMin*20)/20;
+    let max=Math.round(rawMax*20)/20;
+    if(max<=min)max=min+step;
+    return{min,max};
+  }
+
+  function updateTooltip(){
+    const min = parseFloat(slider.min);
+    const max = parseFloat(slider.max);
+    const val = parseFloat(slider.value || 0);
+    const percent = (max > min) ? (val - min) / (max - min) : 0.5;
+
+    const sliderRect  = slider.getBoundingClientRect();
+    const wrapperRect = slider.parentElement.getBoundingClientRect();
+    const thumbWidth  = 16;
+    const trackWidth  = sliderRect.width - thumbWidth;
+    const thumbCenterPx = (sliderRect.left - wrapperRect.left) +
+                          (thumbWidth/2) +
+                          (trackWidth * percent);
+    const relativePercent = (thumbCenterPx / wrapperRect.width) * 100;
+    tooltip.style.left = relativePercent + "%";
+    tooltipValue.textContent = `${fix2(val)} ${unitPrimary.value==="kg"?"mL/kg":"mL/lb"}`;
+  }
+
+  function setSliderRange(){
+    if(!currentAid)return;
+    const d=data[currentAid];
+    const minRate=d.minRate;
+    const maxRate=d.maxRate;
+
+    let rawMin,rawMax,unitLabel;
+    if(unitPrimary.value==="kg"){
+      rawMin=minRate;
+      rawMax=maxRate;
+      unitLabel="mL/kg";
+    }else{
+      rawMin=minRate/2.20462;
+      rawMax=maxRate/2.20462;
+      unitLabel="mL/lb";
+    }
+
+    const aligned = computeAlignedRange(rawMin,rawMax);
+    const dispMin = aligned.min;
+    const dispMax = aligned.max;
+    const mid     = (dispMin+dispMax)/2;
+
+    slider.min  = dispMin;
+    slider.max  = dispMax;
+    slider.step = 0.05;
+    slider.value= mid;
+
+    usageRangeText.textContent =
+      `Suggested usage range: ${fix2(dispMin)} – ${fix2(dispMax)} ${unitLabel}`;
+    sliderMinLabel.textContent = `Min: ${fix2(dispMin)} ${unitLabel}`;
+    sliderMaxLabel.textContent = `Max: ${fix2(dispMax)} ${unitLabel}`;
+
+    updateTooltip();
+  }
+
+  function saveState(){
+    if(!currentAid) return;
+    aidStates[currentAid] = {
+      gristValue: inputPrimary.value,
+      unitPrimary: unitPrimary.value,
+      sliderValue: slider.value,
+      hasResults: (rc.style.display !== "none")
+    };
+  }
+
+  function restoreState(aid){
+    const st = aidStates[aid];
+    if(!st){
+      inputPrimary.value = "";
+      unitPrimary.value  = "kg";
+      setSliderRange();
+      rp.style.display = "flex";
+      rc.style.display = "none";
+      moreInfoContainer.style.display="none";
+      moreInfoContainer.innerHTML="";
+      return;
+    }
+    inputPrimary.value = st.gristValue ?? "";
+    unitPrimary.value  = st.unitPrimary || "kg";
+    setSliderRange();
+    if(st.sliderValue != null){
+      slider.value = st.sliderValue;
+      updateTooltip();
+    }
+    if(st.hasResults && inputPrimary.value){
+      doCalc(false);
+    }else{
+      rp.style.display = "flex";
+      rc.style.display = "none";
+      moreInfoContainer.style.display="none";
+      moreInfoContainer.innerHTML="";
+    }
+  }
+
+  function doCalc(save=true){
+    if(!currentAid){
+      alert("Please choose a process aid.");
+      return;
+    }
+    const d = data[currentAid];
+    const grist = parseFloat(inputPrimary.value);
+    if(!grist || grist<=0){
+      alert("Please enter a valid grist weight.");
+      return;
+    }
+
+    const minRate=d.minRate;
+    const maxRate=d.maxRate;
+
+    let gristKg=grist;
+    if(unitPrimary.value==="lb") gristKg = grist*0.453592;
+
+    const displayRate = parseFloat(slider.value);
+    let rateKg;
+    if(unitPrimary.value==="kg"){
+      rateKg = displayRate;
+    }else{
+      rateKg = displayRate*2.20462;
+    }
+
+    const total=gristKg*rateKg;
+    const minTot=gristKg*minRate;
+    const maxTot=gristKg*maxRate;
+
+    const L   = total/1000;
+    const G   = total/ML_PER_USGAL;
+    const minL= minTot/1000;
+    const maxL= maxTot/1000;
+    const minG= minTot/ML_PER_USGAL;
+    const maxG= maxTot/ML_PER_USGAL;
+
+    rp.style.display="none";
+    rc.style.display="flex";
+
+    const dosageUnit = (unitPrimary.value==="kg") ? "mL/kg" : "mL/lb";
+
+    resGristValue.textContent = fix1(grist);
+    resGristUnit.textContent  = unitPrimary.value;
+    resAidName.textContent    = currentAid;
+
+    resRangeMin.textContent   = fix1(minTot);
+    resRangeMax.textContent   = fix1(maxTot);
+    resRangeMinL.textContent  = fix2(minL);
+    resRangeMaxL.textContent  = fix2(maxL);
+    resRangeMinG.textContent  = fix2(minG);
+    resRangeMaxG.textContent  = fix2(maxG);
+
+    resUsageRate.textContent  = `${fix2(displayRate)} ${dosageUnit}`;
+    resDoseTotal.textContent  = fix1(total);
+    resDoseL.textContent      = fix2(L);
+    resDoseG.textContent      = fix2(G);
+
+    const link = d.link;
+    if(link){
+      moreInfoContainer.innerHTML = `<a href="${link}" target="_blank">More info on ${currentAid}</a>`;
+      moreInfoContainer.style.display="block";
+    }else{
+      moreInfoContainer.innerHTML="";
+      moreInfoContainer.style.display="none";
+    }
+
+    if(save) saveState();
+  }
+
+  function clearAll(){
+    if(currentAid){
+      delete aidStates[currentAid];
+    }
+    inputPrimary.value="";
+    unitPrimary.value="kg";
+    currentAid=null;
+    selectedAidLabel.textContent="...";
+    usageRangeText.textContent="";
+    sliderMinLabel.textContent="Min";
+    sliderMaxLabel.textContent="Max";
+    tooltipValue.textContent="";
+    rp.style.display="flex";
+    rc.style.display="none";
+    moreInfoContainer.innerHTML="";
+    moreInfoContainer.style.display="none";
+    step1Inner.style.display="none";
+    step1Placeholder.style.display="block";
+    pills.forEach(x=>x.classList.remove("active"));
+  }
+
+  unitPrimary.addEventListener("change",()=>{
+    if(currentAid)setSliderRange();
+  });
+
+  slider.addEventListener("input",()=>{
+    updateTooltip();
+    saveState();
+  });
+  slider.addEventListener("change",()=>{
+    updateTooltip();
+    saveState();
+  });
+
+  calcBtn.addEventListener("click",()=>doCalc(true));
+  clearBtn.addEventListener("click",clearAll);
+
+  pills.forEach(p=>{
+    p.addEventListener("click",()=>{
+      const newAid = p.dataset.aid;
+      if(currentAid === newAid){
+        return;
+      }
+      if(currentAid) saveState();
+
+      currentAid = newAid;
+      pills.forEach(x=>x.classList.remove("active"));
+      p.classList.add("active");
+      selectedAidLabel.textContent=currentAid;
+
+      step1Placeholder.style.display="none";
+      step1Inner.style.display="block";
+
+      setSliderRange();
+      restoreState(currentAid);
+    });
+  });
+}
+
+/* ===== Generic volume-based section (BOIL / FINING / FERMENT std aids) ===== */
+function initVolumeSection(el, options){
+  const { icon, title, data, stateStore, volumeLabel } = options;
+
+  el.innerHTML = tpl.replace("ICON", icon).replace("TITLE", title);
+
+  const calc     = el.querySelector(".process-aid-calculator");
+  const pillsBox = el.querySelector(".aid-pills");
+  const s1       = el.querySelector(".step1");
+  const s2       = el.querySelector(".step2");
+
+  const volLabelText = volumeLabel || "Volume:";
+
+  pillsBox.innerHTML = `
+    <div class="aid-pill-row">
+      ${Object.keys(data).map(name=>`<button class="aid-pill" data-aid="${name}">${name}</button>`).join("")}
+    </div>
+  `;
+
+  s1.innerHTML = `
+    <h4>Input Details</h4>
+    <div class="vol-step1-inner" style="display:none;">
+      <label>${volLabelText}</label>
+      <input type="number" class="inputVolume">
+      <select class="unitVolume">
+        <option value="hL">hL</option>
+        <option value="BBL">BBL</option>
+      </select>
+
+      <div class="usage-rate-block">
+        <div style="font-size:14px;font-weight:bold;margin-top:4px;">
+          Adjust Your Usage Rate for <span class="selected-aid-label">...</span>
+          <span style="font-size:11px;font-style:italic;font-weight:normal;margin-left:4px;color:#000;">(optional)</span>
+        </div>
+        <div class="usageRangeText" style="font-size:12px;color:#333;margin-top:2px;margin-bottom:4px;"></div>
+
+        <div class="sliderTopLabels">
+          <div class="sliderLabelGroup min">
+            <div class="sliderMinLabel">Min</div>
+            <div class="sliderLabelArrow">▼</div>
+          </div>
+          <div class="sliderLabelGroup max">
+            <div class="sliderMaxLabel">Max</div>
+            <div class="sliderLabelArrow">▼</div>
+          </div>
+        </div>
+
+        <div class="sliderWrapper">
+          <input type="range" class="usageSlider" min="0" max="1" step="0.05" value="0">
+          <div class="sliderTooltip">
+            <div class="sliderTooltip-value"></div>
+            <div class="sliderTooltip-arrow"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="button-row" style="margin-top:12px;">
+        <button class="calcBtn">Calculate Dosage</button>
+      </div>
+    </div>
+    <div class="vol-step1-placeholder" style="font-size:13px;color:#555;text-align:center;margin-top:8px;">
+      Select a process aid above to begin.
+    </div>
+  `;
+
+  s2.innerHTML = `
+    <h4>Results</h4>
+    <div class="resultsPlaceholder">
+      <div class="skeleton"></div>
+    </div>
+    <div class="resultsContent results-block" style="display:none;">
+      <div class="results-meta">
+        (Volume: <span class="results-vol-value"></span> <span class="results-vol-unit"></span>)
+      </div>
+
+      <div class="results-section">
+        <div class="results-subheading">
+          <strong>Suggested <span class="results-aid-name"></span> Dosage Range:</strong>
+        </div>
+        <div class="results-main">
+          <span class="results-range-min"></span> – <span class="results-range-max"></span>
+          <span class="results-range-unit"></span>
+        </div>
+        <div class="results-sub results-sub-1"></div>
+        <div class="results-sub results-sub-2"></div>
+      </div>
+
+      <div class="results-section">
+        <div class="results-subheading">
+          <strong>Dosage at <span class="results-usage-rate"></span> Usage Rate:</strong>
+        </div>
+        <div class="results-main">
+          <span class="results-dose-main"></span>
+        </div>
+        <div class="results-sub results-dose-sub-1"></div>
+        <div class="results-sub results-dose-sub-2"></div>
+      </div>
+
+      <div class="more-info-link-container" style="display:none;"></div>
+      <div class="button-row">
+        <button class="clear-button clearBtn">Clear Calculator</button>
+      </div>
+    </div>
+  `;
+
+  const pills             = el.querySelectorAll(".aid-pill");
+  const step1Inner        = el.querySelector(".vol-step1-inner");
+  const step1Placeholder  = el.querySelector(".vol-step1-placeholder");
+  const selectedAidLabel  = el.querySelector(".selected-aid-label");
+  const usageRangeText    = el.querySelector(".usageRangeText");
+  const slider            = el.querySelector(".usageSlider");
+  const tooltip           = el.querySelector(".sliderTooltip");
+  const tooltipValue      = el.querySelector(".sliderTooltip-value");
+  const sliderMinLabel    = el.querySelector(".sliderMinLabel");
+  const sliderMaxLabel    = el.querySelector(".sliderMaxLabel");
+  const inputVolume       = el.querySelector(".inputVolume");
+  const unitVolume        = el.querySelector(".unitVolume");
+  const calcBtn           = el.querySelector(".calcBtn");
+
+  const rp                = el.querySelector(".resultsPlaceholder");
+  const rc                = el.querySelector(".resultsContent");
+  const moreInfoContainer = el.querySelector(".more-info-link-container");
+  const clearBtn          = el.querySelector(".clearBtn");
+
+  const resVolValue   = el.querySelector(".results-vol-value");
+  const resVolUnit    = el.querySelector(".results-vol-unit");
+  const resAidName    = el.querySelector(".results-aid-name");
+  const resRangeMin   = el.querySelector(".results-range-min");
+  const resRangeMax   = el.querySelector(".results-range-max");
+  const resRangeUnit  = el.querySelector(".results-range-unit");
+  const resSub1       = el.querySelector(".results-sub-1");
+  const resSub2       = el.querySelector(".results-sub-2");
+  const resUsageRate  = el.querySelector(".results-usage-rate");
+  const resDoseMain   = el.querySelector(".results-dose-main");
+  const resDoseSub1   = el.querySelector(".results-dose-sub-1");
+  const resDoseSub2   = el.querySelector(".results-dose-sub-2");
+
+  let currentAid = null;
+
+  function updateTooltipVol(){
+    const min = parseFloat(slider.min);
+    const max = parseFloat(slider.max);
+    const val = parseFloat(slider.value || 0);
+    const percent = (max > min) ? (val - min) / (max - min) : 0.5;
+    const sliderRect  = slider.getBoundingClientRect();
+    const wrapperRect = slider.parentElement.getBoundingClientRect();
+    const thumbWidth  = 16;
+    const trackWidth  = sliderRect.width - thumbWidth;
+    const thumbCenterPx =
+      (sliderRect.left - wrapperRect.left) +
+      (thumbWidth/2) +
+      (trackWidth * percent);
+    const relativePercent = (thumbCenterPx / wrapperRect.width) * 100;
+    tooltip.style.left = relativePercent + "%";
+
+    const displayUnit = slider.dataset.displayUnit || (currentAid ? data[currentAid].unitLabel : "unit/hL");
+    tooltipValue.textContent = `${fix2(val)} ${displayUnit}`;
+  }
+
+  function setSliderRangeVol(){
+    if(!currentAid) return;
+    const cfg = data[currentAid];
+    const volUnit = unitVolume.value;
+
+    let displayMin, displayMax, displayDef, label, factor;
+
+    if(volUnit === "BBL"){
+      factor = BBL_TO_HL;
+      displayMin = cfg.minRate * factor;
+      displayMax = cfg.maxRate * factor;
+      displayDef = (cfg.defaultRate ?? ((cfg.minRate+cfg.maxRate)/2)) * factor;
+      label = cfg.unitLabel.replace("/hL","/bbl").replace("hL","bbl");
+    }else{
+      factor = 1;
+      displayMin = cfg.minRate;
+      displayMax = cfg.maxRate;
+      displayDef = cfg.defaultRate ?? ((cfg.minRate+cfg.maxRate)/2);
+      label = cfg.unitLabel;
+    }
+
+    slider.min  = displayMin;
+    slider.max  = displayMax;
+    slider.step = (displayMax-displayMin)/20 || 0.05;
+    slider.value= displayDef;
+
+    slider.dataset.factor      = factor;
+    slider.dataset.displayUnit = label;
+
+    usageRangeText.textContent =
+      `Suggested usage range: ${fix2(displayMin)} – ${fix2(displayMax)} ${label}`;
+    sliderMinLabel.textContent = `Min: ${fix2(displayMin)} ${label}`;
+    sliderMaxLabel.textContent = `Max: ${fix2(displayMax)} ${label}`;
+
+    updateTooltipVol();
+  }
+
+  function saveState(){
+    if(!currentAid) return;
+    stateStore[currentAid] = {
+      volValue: inputVolume.value,
+      unitVolume: unitVolume.value,
+      sliderValue: slider.value,
+      displayUnit: slider.dataset.displayUnit || "",
+      factor: slider.dataset.factor || "1",
+      hasResults: (rc.style.display !== "none")
+    };
+  }
+
+  function restoreState(aid){
+    const st = stateStore[aid];
+    if(!st){
+      inputVolume.value = "";
+      unitVolume.value  = "hL";
+      setSliderRangeVol();
+      rp.style.display = "flex";
+      rc.style.display = "none";
+      moreInfoContainer.innerHTML="";
+      moreInfoContainer.style.display="none";
+      return;
+    }
+    inputVolume.value = st.volValue ?? "";
+    unitVolume.value  = st.unitVolume || "hL";
+    setSliderRangeVol();
+    if(st.sliderValue != null){
+      slider.value = st.sliderValue;
+      if(st.displayUnit) slider.dataset.displayUnit = st.displayUnit;
+      if(st.factor)      slider.dataset.factor      = st.factor;
+      updateTooltipVol();
+    }
+    if(st.hasResults && inputVolume.value){
+      doCalc(false);
+    }else{
+      rp.style.display = "flex";
+      rc.style.display = "none";
+      moreInfoContainer.innerHTML="";
+      moreInfoContainer.style.display="none";
+    }
+  }
+
+  function doCalc(save=true){
+    if(!currentAid){
+      alert("Please choose a process aid.");
+      return;
+    }
+    const cfg = data[currentAid];
+    const vol = parseFloat(inputVolume.value);
+    if(!vol || vol<=0){
+      alert("Please enter a valid volume.");
+      return;
+    }
+
+    const volHL = (unitVolume.value==="hL") ? vol : vol*BBL_TO_HL;
+    const rateDisplay = parseFloat(slider.value);
+    const factor = parseFloat(slider.dataset.factor || "1") || 1;
+
+    const minRateHL = cfg.minRate;
+    const maxRateHL = cfg.maxRate;
+    const rateHL    = rateDisplay / factor;
+
+    const minTotal = volHL * minRateHL;
+    const maxTotal = volHL * maxRateHL;
+    const total    = volHL * rateHL;
+
+    rp.style.display="none";
+    rc.style.display="flex";
+
+    resVolValue.textContent = fix2(vol);
+    resVolUnit.textContent  = unitVolume.value;
+    resAidName.textContent  = currentAid;
+    resRangeMin.textContent = fix2(minTotal);
+    resRangeMax.textContent = fix2(maxTotal);
+    resRangeUnit.textContent= cfg.resultType;
+
+    const dispUnitLabel = slider.dataset.displayUnit || cfg.unitLabel;
+    resUsageRate.textContent = `${fix2(rateDisplay)} ${dispUnitLabel}`;
+
+    if(cfg.resultType==="mL"){
+      const minL = minTotal/1000;
+      const maxL = maxTotal/1000;
+      const minGal = minTotal/ML_PER_USGAL;
+      const maxGal = maxTotal/ML_PER_USGAL;
+
+      const totalL   = total/1000;
+      const totalGal = total/ML_PER_USGAL;
+
+      resSub1.textContent = `= ${fix2(minL)} – ${fix2(maxL)} L`;
+      resSub2.textContent = `= ${fix2(minGal)} – ${fix2(maxGal)} US gal`;
+
+      resDoseMain.textContent = `${fix2(total)} mL`;
+      resDoseSub1.textContent = `= ${fix2(totalL)} L`;
+      resDoseSub2.textContent = `= ${fix2(totalGal)} US gal`;
+    }else if(cfg.resultType==="L"){
+      const minGal = minTotal/L_PER_USGAL;
+      const maxGal = maxTotal/L_PER_USGAL;
+      const totalGal = total/L_PER_USGAL;
+
+      resSub1.textContent = `= ${fix2(minGal)} – ${fix2(maxGal)} US gal`;
+      resSub2.textContent = ``;
+
+      resDoseMain.textContent = `${fix2(total)} L`;
+      resDoseSub1.textContent = `= ${fix2(totalGal)} US gal`;
+      resDoseSub2.textContent = ``;
+    }else if(cfg.resultType==="g"){
+      const minKg = minTotal/1000;
+      const maxKg = maxTotal/1000;
+      const minLb = minTotal*LB_PER_G;
+      const maxLb = maxTotal*LB_PER_G;
+
+      const totalKg = total/1000;
+      const totalLb = total*LB_PER_G;
+
+      resSub1.textContent = `= ${fix2(minKg)} – ${fix2(maxKg)} kg`;
+      resSub2.textContent = `= ${fix2(minLb)} – ${fix2(maxLb)} lb`;
+
+      resDoseMain.textContent = `${Math.round(total).toLocaleString()} g`;
+      resDoseSub1.textContent = `= ${fix2(totalKg)} kg`;
+      resDoseSub2.textContent = `= ${fix2(totalLb)} lb`;
+    }
+
+    if(cfg.links && cfg.links.length){
+      let html = `<div style="font-weight:bold;margin-top:6px;margin-bottom:4px;">More info on:</div>`;
+      cfg.links.forEach(item=>{
+        html += `<div><a href="${item.url}" target="_blank">${item.label}</a></div>`;
+      });
+      moreInfoContainer.innerHTML = html;
+      moreInfoContainer.style.display="block";
+    }else{
+      moreInfoContainer.innerHTML="";
+      moreInfoContainer.style.display="none";
+    }
+
+    if(save) saveState();
+  }
+
+  function clearAll(){
+    if(currentAid){
+      delete stateStore[currentAid];
+    }
+    inputVolume.value="";
+    unitVolume.value="hL";
+    currentAid=null;
+    selectedAidLabel.textContent="...";
+    usageRangeText.textContent="";
+    sliderMinLabel.textContent="Min";
+    sliderMaxLabel.textContent="Max";
+    tooltipValue.textContent="";
+    rp.style.display="flex";
+    rc.style.display="none";
+    moreInfoContainer.innerHTML="";
+    moreInfoContainer.style.display="none";
+    step1Inner.style.display="none";
+    step1Placeholder.style.display="block";
+    pills.forEach(x=>x.classList.remove("active"));
+  }
+
+  unitVolume.addEventListener("change",()=>{
+    if(currentAid){
+      setSliderRangeVol();
+      saveState();
+    }
+  });
+  slider.addEventListener("input",()=>{
+    updateTooltipVol();
+    saveState();
+  });
+  slider.addEventListener("change",()=>{
+    updateTooltipVol();
+    saveState();
+  });
+  calcBtn.addEventListener("click",()=>doCalc(true));
+  clearBtn.addEventListener("click",clearAll);
+
+  pills.forEach(p=>{
+    p.addEventListener("click",()=>{
+      const newAid = p.dataset.aid;
+      if(currentAid === newAid){
+        return;
+      }
+      if(currentAid) saveState();
+      currentAid = newAid;
+      pills.forEach(x=>x.classList.remove("active"));
+      p.classList.add("active");
+      selectedAidLabel.textContent=currentAid;
+
+      step1Placeholder.style.display="none";
+      step1Inner.style.display="block";
+
+      setSliderRangeVol();
+      restoreState(currentAid);
+    });
+  });
+}
+
+/* CLAREX block builders + logic */
+function buildClarexBlock(){
+  return `
+    <div class="clarex-wrapper">
+      <div class="clarex-wrap">
+        <div class="clarex-header">
+          <div class="clarex-header-left">
+            <h1>Brewers Clarex® – Dosage Recommendation</h1>
+          </div>
+          <div class="clarex-logos">
+            <img src="https://rahrbsg.com/wp-content/uploads/2024/06/RahrBSG-WEB-large-horizontal-primary-1024x406.png" alt="RahrBSG logo" />
+            <span class="divider">|</span>
+            <img src="https://www.wvi.org/sites/default/files/inline-images/1280px-Royal_DSM.svg_.png" alt="DSM logo" />
+          </div>
+        </div>
+
+        <div class="clarex-grid">
+          <div class="clarex-colL">
+            <div class="clarex-panel">
+              <div class="clarex-section title">Wort Specifications</div>
+
+              <div class="clarex-row">
+                <div class="clarex-label">Select the Type*</div>
+                <div class="clarex-field">
+                  <select id="clarexType">
+                    <option value="A">Type A</option>
+                    <option value="B">Type B</option>
+                    <option value="C">Type C</option>
+                    <option value="D">Type D</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="clarex-row" id="clarexRowShelf" style="display:none;">
+                <div class="clarex-label">Required Shelf-life</div>
+                <div class="clarex-field">
+                  <select id="clarexShelf">
+                    <option value="<=4">max. 4 months</option>
+                    <option value="<=7">max. 7 months</option>
+                    <option value="<=9">max. 9 months</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="clarex-row">
+                <div class="clarex-label">Total % of Barley Malt + Raw Barley + Wheat</div>
+                <div class="clarex-field">
+                  <input id="clarexMaltPct" type="number" min="0" max="100" step="1" value="100"/>
+                  <span class="clarex-unit">%</span>
+                </div>
+              </div>
+
+              <div class="clarex-row">
+                <div class="clarex-label">Original gravity of hot wort</div>
+                <div class="clarex-field">
+                  <input id="clarexPlato" type="number" min="5" max="30" step="0.1" value="12.0"/>
+                  <span class="clarex-unit">°P</span>
+                </div>
+              </div>
+
+              <div class="clarex-row">
+                <div class="clarex-label">Volume of the Fermenter</div>
+                <div class="clarex-field">
+                  <input id="clarexVol" type="number" min="0" step="0.01" value="100.0"/>
+                  <select id="clarexUnit" style="width:auto">
+                    <option value="hL">hL</option>
+                    <option value="bbl">bbl</option>
+                    <option value="gal">gal</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="clarex-row-helper">
+                <div class="clarex-label">.</div>
+                <div class="clarex-helper" id="clarexHelperVol">—</div>
+              </div>
+
+              <div class="clarex-section title">Recommended Dosage for 100% Barley/Wheat Wort at 12*P</div>
+              <div class="clarex-section">
+                <table class="clarex-kv" id="dosageTable" aria-label="Recommended Dosage">
+                  <thead>
+                    <tr><th class="key" colspan="2" id="clarexDoseHeader">Recommended Dosage (g/hL)</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr data-type="A">
+                      <td class="key">Type A</td>
+                      <td class="val">
+                        <strong><span class="clarex-dose" data-type="A" data-min="4.0" data-max="4.0">4.0 g/hL</span></strong>
+                        <span class="sub">Dry hop beers and/or ≥ 40 IBU</span>
+                      </td>
+                    </tr>
+                    <tr data-type="B">
+                      <td class="key">Type B</td>
+                      <td class="val">
+                        <strong><span class="clarex-dose" data-type="B" data-min="1.5" data-max="2.5">1.5 – 2.5 g/hL</span></strong>
+                        <span class="sub">Beer not Type A – stabilization (up to ~9 months)</span>
+                      </td>
+                    </tr>
+                    <tr data-type="C">
+                      <td class="key">Type C</td>
+                      <td class="val">
+                        <strong><span class="clarex-dose" data-type="C" data-min="3.0" data-max="3.0">3.0 g/hL</span></strong>
+                        <span class="sub">Beer ≤ 20 % wheat – gluten reduction</span>
+                      </td>
+                    </tr>
+                    <tr data-type="D">
+                      <td class="key">Type D</td>
+                      <td class="val">
+                        <strong><span class="clarex-dose" data-type="D" data-min="6.0" data-max="6.0">6.0 g/hL</span></strong>
+                        <span class="sub">Beer &gt; 20 % wheat – gluten reduction</span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <table class="clarex-kv note">
+                  <tbody>
+                    <tr><td class="note-text">(12°P / 100 % barley)</td></tr>
+                  </tbody>
+                </table>
+                <div class="clarex-helper" style="margin-top:6px;">
+                  Dosage values above are already converted to your selected unit (hL, bbl, or gal).
+                </div>
+              </div>
+            </div>
+            <div class="clarex-foot">
+              Type B shelf-life changes base dose (4 mo = 1.5; 7 mo = 2.0; 9 mo = 2.5 g/hL at 12°P, 100 % malt).
+            </div>
+          </div>
+
+          <div class="clarex-colR">
+            <div class="clarex-panel">
+              <div class="clarex-section title">
+                Brewers Clarex per Fermenter
+                <div style="font-size:12px;margin-top:6px;color:#6b7280">Quantity to dose at the start of fermentation</div>
+              </div>
+
+              <div class="clarex-section" style="padding-bottom:6px;">
+                <table class="clarex-kv" aria-label="Dosage Volume">
+                  <thead><tr><th colspan="2">Dosage Volume</th></tr></thead>
+                  <tbody>
+                    <tr id="g_total_row"><td class="key">Total (g)</td><td class="val" id="g_total">— g</td></tr>
+                    <tr><td class="key">Total (kg)</td><td class="val" id="kg_total">— kg</td></tr>
+                    <tr id="ml_total_row"><td class="key">Total (mL)</td><td class="val" id="ml_total">— mL</td></tr>
+                    <tr><td class="key">Total (lb)</td><td class="val" id="lb_total">— lb</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="clarex-section" style="padding-top:6px;">
+                <table class="clarex-kv" aria-label="Dosage Rate">
+                  <thead><tr><th colspan="2">Dosage Rate</th></tr></thead>
+                  <tbody>
+                    <tr id="ml_per_hl_row"><td class="key">mL/hL</td><td class="val" id="ml_per_hl">— mL/hL</td></tr>
+                    <tr><td class="key">mL/bbl</td><td class="val" id="ml_per_bbl">— mL/bbl</td></tr>
+                    <tr id="ml_per_gal_row"><td class="key">mL/gal</td><td class="val" id="ml_per_gal">— mL/gal</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div><!-- /clarex-grid -->
+      </div><!-- /clarex-wrap -->
+    </div><!-- /clarex-wrapper -->
+  `;
+}
+
+function initClarexLogic(){
+  const DENSITY_G_PER_ML=1.10, HL_PER_BBL=1.173477658, GAL_PER_HL=26.417205;
+  const BASE_FIXED={A:4.0,C:3.0,D:6.0};
+  const BASE_B_BY_SHELF={"<=4":1.5,"<=7":2.0,"<=9":2.5};
+
+  function baseDose(t){
+    const shelf = document.getElementById("clarexShelf");
+    return t==="B" ? (BASE_B_BY_SHELF[shelf.value]||2.5) : BASE_FIXED[t];
+  }
+  function toHL(v,u){
+    if(u==="hL") return v;
+    if(u==="bbl") return v*HL_PER_BBL;
+    if(u==="gal") return v/GAL_PER_HL;
+    return v;
+  }
+  function fmt(n,dp=2){
+    return Number(n).toLocaleString(undefined,{minimumFractionDigits:dp,maximumFractionDigits:dp});
+  }
+  function fmt1(n){return fmt(n,1);}
+
+  const type      = document.getElementById("clarexType");
+  const shelf     = document.getElementById("clarexShelf");
+  const maltPct   = document.getElementById("clarexMaltPct");
+  const plato     = document.getElementById("clarexPlato");
+  const vol       = document.getElementById("clarexVol");
+  const unit      = document.getElementById("clarexUnit");
+  const helperVol = document.getElementById("clarexHelperVol");
+
+  const g_total   = document.getElementById("g_total");
+  const kg_total  = document.getElementById("kg_total");
+  const ml_total  = document.getElementById("ml_total");
+  const lb_total  = document.getElementById("lb_total");
+  const ml_per_hl = document.getElementById("ml_per_hl");
+  const ml_per_bbl= document.getElementById("ml_per_bbl");
+  const ml_per_gal= document.getElementById("ml_per_gal");
+
+  const rowShelf  = document.getElementById("clarexRowShelf");
+  const doseHeader= document.getElementById("clarexDoseHeader");
+  const doseSpans = document.querySelectorAll(".clarex-dose");
+
+  function recalcAlt(){
+    const v=parseFloat(vol.value), u=unit.value;
+    if(!(v>0)){ helperVol.textContent="—"; return; }
+    const h=toHL(v,u), asHL=h, asBBL=h/HL_PER_BBL, asGAL=h*GAL_PER_HL;
+    const parts={hL:`${fmt1(asHL)} hL`, bbl:`${fmt1(asBBL)} bbl`, gal:`${fmt1(asGAL)} US gal`};
+    const order = u==="hL" ? ["hL","bbl","gal"] : u==="bbl" ? ["bbl","hL","gal"] : ["gal","hL","bbl"];
+    helperVol.textContent = `${parts[order[0]]} | ${parts[order[1]]} | ${parts[order[2]]}`;
+  }
+
+  function updateDoseTableUnits(){
+    let labelUnit = "g/hL";
+    let factor = 1;
+    if(unit.value === "bbl"){
+      labelUnit = "g/bbl";
+      factor = HL_PER_BBL;
+    }else if(unit.value === "gal"){
+      labelUnit = "g/gal";
+      factor = 1/GAL_PER_HL;
+    }
+    doseHeader.textContent = `Recommended Dosage (${labelUnit})`;
+    doseSpans.forEach(span=>{
+      const min = parseFloat(span.dataset.min);
+      const max = parseFloat(span.dataset.max);
+      const convMin = min * factor;
+      const convMax = max * factor;
+      let text;
+      if(Math.abs(max-min) < 1e-6){
+        text = `${fmt(convMin,1)} ${labelUnit}`;
+      }else{
+        text = `${fmt(convMin,1)} – ${fmt(convMax,1)} ${labelUnit}`;
+      }
+      span.textContent = text;
+    });
+  }
+
+  function highlightTypeRow(){
+    const t=type.value;
+    document.querySelectorAll('#dosageTable tbody tr').forEach(tr=>{
+      tr.classList.toggle('active', tr.getAttribute('data-type')===t);
+    });
+  }
+
+  function calculate(){
+    const t=type.value;
+    const m=parseFloat(maltPct.value);
+    const p=parseFloat(plato.value);
+    const v=parseFloat(vol.value);
+    const u=unit.value;
+    const b=baseDose(t);
+    const mf=m/100;
+    const d12=b*mf;
+    const dghl=d12*(p/12);
+    const vhl=toHL(v,u);
+    const mlhl=dghl/DENSITY_G_PER_ML;
+    const tmL=mlhl*vhl;
+    const tg=tmL*DENSITY_G_PER_ML;
+    const tk=tg/1e3;
+    const tlb=tg*0.0022046226;
+    const mlbbl=mlhl*HL_PER_BBL;
+    const mlgal=mlhl/GAL_PER_HL;
+
+    g_total.textContent = fmt(tg,2)+" g";
+    kg_total.textContent= fmt(tk,2)+" kg";
+    ml_total.textContent= fmt(tmL,2)+" mL";
+    lb_total.textContent= fmt(tlb,2)+" lb";
+    ml_per_hl.textContent = fmt(mlhl,2)+" mL/hL";
+    ml_per_bbl.textContent= fmt(mlbbl,2)+" mL/bbl";
+    ml_per_gal.textContent= fmt(mlgal,2)+" mL/gal";
+  }
+
+  function toggleShelfLife(){
+    rowShelf.style.display = (type.value==="B") ? "" : "none";
+  }
+
+  function initAll(){
+    toggleShelfLife();
+    recalcAlt();
+    updateDoseTableUnits();
+    highlightTypeRow();
+    calculate();
+  }
+
+  ["change","input"].forEach(evt=>{
+    type.addEventListener(evt, ()=>{ toggleShelfLife(); highlightTypeRow(); calculate(); });
+    shelf.addEventListener(evt, calculate);
+    maltPct.addEventListener(evt, calculate);
+    plato.addEventListener(evt, calculate);
+    vol.addEventListener(evt, ()=>{ recalcAlt(); calculate(); });
+    unit.addEventListener(evt, ()=>{ recalcAlt(); updateDoseTableUnits(); calculate(); });
+  });
+
+  initAll();
+}
+
+/* ===== INIT ALL TABS ===== */
+(function(){
+  const mashEl    = document.getElementById("mash");
+  const boilEl    = document.getElementById("boil");
+  const fermentEl = document.getElementById("ferment");
+  const finingEl  = document.getElementById("fining");
+
+  initMash(mashEl, mashData);
+
+  const boilState   = {};
+  const fermentState= {};
+  const finingState = {};
+
+  initVolumeSection(boilEl, {
+    icon: "https://rahrbsg.com/wp-content/uploads/2025/11/Boil-Icon-1.png",
+    title:"BOIL",
+    data: boilData,
+    stateStore: boilState,
+    volumeLabel: "Kettle knockout (KO) volume (hot wort):"
+  });
+
+  /* FERMENT: Amylo 300, Biomatex L ALDC + Clarex special */
+  fermentEl.innerHTML = tpl
+    .replace("ICON","https://rahrbsg.com/wp-content/uploads/2025/11/FERMENT.png")
+    .replace("TITLE","FERMENT");
+  const fermentCalc   = fermentEl.querySelector(".process-aid-calculator");
+  const fermentPills  = fermentEl.querySelector(".aid-pills");
+  const fermentS1     = fermentEl.querySelector(".step1");
+  const fermentS2     = fermentEl.querySelector(".step2");
+  const fermentGrid   = fermentEl.querySelector(".mash-grid");
+
+  fermentPills.innerHTML = `
+    <div class="aid-pill-row">
+      ${Object.keys(fermentData).map(name=>`<button class="aid-pill" data-aid="${name}">${name}</button>`).join("")}
+      <button class="aid-pill" data-aid="Clarex">Clarex</button>
+    </div>
+  `;
+
+  fermentS1.innerHTML = `
+    <h4>Input Details</h4>
+    <div class="vol-step1-inner" style="display:none;">
+      <label>Cold Wort or Beer Volume:</label>
+      <input type="number" class="inputVolume">
+      <select class="unitVolume">
+        <option value="hL">hL</option>
+        <option value="BBL">BBL</option>
+      </select>
+
+      <div class="usage-rate-block">
+        <div style="font-size:14px;font-weight:bold;margin-top:4px;">
+          Adjust Your Usage Rate for <span class="selected-aid-label">...</span>
+          <span style="font-size:11px;font-style:italic;font-weight:normal;margin-left:4px;color:#000;">(optional)</span>
+        </div>
+        <div class="usageRangeText" style="font-size:12px;color:#333;margin-top:2px;margin-bottom:4px;"></div>
+
+        <div class="sliderTopLabels">
+          <div class="sliderLabelGroup min">
+            <div class="sliderMinLabel">Min</div>
+            <div class="sliderLabelArrow">▼</div>
+          </div>
+          <div class="sliderLabelGroup max">
+            <div class="sliderMaxLabel">Max</div>
+            <div class="sliderLabelArrow">▼</div>
+          </div>
+        </div>
+
+        <div class="sliderWrapper">
+          <input type="range" class="usageSlider" min="0" max="1" step="0.05" value="0">
+          <div class="sliderTooltip">
+            <div class="sliderTooltip-value"></div>
+            <div class="sliderTooltip-arrow"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="button-row" style="margin-top:12px;">
+        <button class="calcBtn">Calculate Dosage</button>
+      </div>
+    </div>
+    <div class="vol-step1-placeholder" style="font-size:13px;color:#555;text-align:center;margin-top:8px;">
+      Select a process aid above to begin.
+    </div>
+  `;
+
+  fermentS2.innerHTML = `
+    <h4>Results</h4>
+    <div class="resultsPlaceholder">
+      <div class="skeleton"></div>
+    </div>
+    <div class="resultsContent results-block" style="display:none;">
+      <div class="results-meta">
+        (Volume: <span class="results-vol-value"></span> <span class="results-vol-unit"></span>)
+      </div>
+
+      <div class="results-section">
+        <div class="results-subheading">
+          <strong>Suggested <span class="results-aid-name"></span> Dosage Range:</strong>
+        </div>
+        <div class="results-main">
+          <span class="results-range-min"></span> – <span class="results-range-max"></span> mL
+        </div>
+        <div class="results-sub results-sub-1"></div>
+        <div class="results-sub results-sub-2"></div>
+      </div>
+
+      <div class="results-section">
+        <div class="results-subheading">
+          <strong>Dosage at <span class="results-usage-rate"></span> Usage Rate:</strong>
+        </div>
+        <div class="results-main">
+          <span class="results-dose-main"></span>
+        </div>
+        <div class="results-sub results-dose-sub-1"></div>
+        <div class="results-sub results-dose-sub-2"></div>
+      </div>
+
+      <div class="more-info-link-container" style="display:none;"></div>
+      <div class="button-row">
+        <button class="clear-button clearBtn">Clear Calculator</button>
+      </div>
+    </div>
+  `;
+
+  (function(){
+    const data = fermentData;
+    const stateStore = fermentState;
+
+    const pills             = fermentEl.querySelectorAll(".aid-pill");
+    const step1Inner        = fermentEl.querySelector(".vol-step1-inner");
+    const step1Placeholder  = fermentEl.querySelector(".vol-step1-placeholder");
+    const selectedAidLabel  = fermentEl.querySelector(".selected-aid-label");
+    const usageRangeText    = fermentEl.querySelector(".usageRangeText");
+    const slider            = fermentEl.querySelector(".usageSlider");
+    const tooltip           = fermentEl.querySelector(".sliderTooltip");
+    const tooltipValue      = fermentEl.querySelector(".sliderTooltip-value");
+    const sliderMinLabel    = fermentEl.querySelector(".sliderMinLabel");
+    const sliderMaxLabel    = fermentEl.querySelector(".sliderMaxLabel");
+    const inputVolume       = fermentEl.querySelector(".inputVolume");
+    const unitVolume        = fermentEl.querySelector(".unitVolume");
+    const calcBtn           = fermentEl.querySelector(".calcBtn");
+
+    const rp                = fermentEl.querySelector(".resultsPlaceholder");
+    const rc                = fermentEl.querySelector(".resultsContent");
+    const moreInfoContainer = fermentEl.querySelector(".more-info-link-container");
+    const clearBtn          = fermentEl.querySelector(".clearBtn");
+
+    const resVolValue   = fermentEl.querySelector(".results-vol-value");
+    const resVolUnit    = fermentEl.querySelector(".results-vol-unit");
+    const resAidName    = fermentEl.querySelector(".results-aid-name");
+    const resRangeMin   = fermentEl.querySelector(".results-range-min");
+    const resRangeMax   = fermentEl.querySelector(".results-range-max");
+    const resSub1       = fermentEl.querySelector(".results-sub-1");
+    const resSub2       = fermentEl.querySelector(".results-sub-2");
+    const resUsageRate  = fermentEl.querySelector(".results-usage-rate");
+    const resDoseMain   = fermentEl.querySelector(".results-dose-main");
+    const resDoseSub1   = fermentEl.querySelector(".results-dose-sub-1");
+    const resDoseSub2   = fermentEl.querySelector(".results-dose-sub-2");
+
+    let currentAid = null;
+    let clarexActive = false;
+
+    function updateTooltipVol(){
+      const min = parseFloat(slider.min);
+      const max = parseFloat(slider.max);
+      const val = parseFloat(slider.value || 0);
+      const percent = (max > min) ? (val - min) / (max - min) : 0.5;
+      const sliderRect  = slider.getBoundingClientRect();
+      const wrapperRect = slider.parentElement.getBoundingClientRect();
+      const thumbWidth  = 16;
+      const trackWidth  = sliderRect.width - thumbWidth;
+      const thumbCenterPx =
+        (sliderRect.left - wrapperRect.left) +
+        (thumbWidth/2) +
+        (trackWidth * percent);
+      const relativePercent = (thumbCenterPx / wrapperRect.width) * 100;
+      tooltip.style.left = relativePercent + "%";
+
+      let unitLabel = "mL/hL";
+      if(currentAid && data[currentAid]){
+        unitLabel = slider.dataset.displayUnit || data[currentAid].unitLabel;
+      }
+      tooltipValue.textContent = `${fix2(val)} ${unitLabel}`;
+    }
+
+    function setSliderRangeVol(){
+      if(!currentAid || !data[currentAid]) return;
+      const cfg = data[currentAid];
+      const volUnit = unitVolume.value;
+
+      let displayMin, displayMax, displayDef, label, factor;
+
+      if(volUnit === "BBL"){
+        factor = BBL_TO_HL;
+        displayMin = cfg.minRate * factor;
+        displayMax = cfg.maxRate * factor;
+        displayDef = (cfg.defaultRate ?? ((cfg.minRate+cfg.maxRate)/2)) * factor;
+        label = cfg.unitLabel.replace("/hL","/bbl").replace("hL","bbl");
+      }else{
+        factor = 1;
+        displayMin = cfg.minRate;
+        displayMax = cfg.maxRate;
+        displayDef = cfg.defaultRate ?? ((cfg.minRate+cfg.maxRate)/2);
+        label = cfg.unitLabel;
+      }
+
+      slider.min  = displayMin;
+      slider.max  = displayMax;
+      slider.step = (displayMax-displayMin)/20 || 0.05;
+      slider.value= displayDef;
+
+      slider.dataset.factor      = factor;
+      slider.dataset.displayUnit = label;
+
+      usageRangeText.textContent =
+        `Suggested usage range: ${fix2(displayMin)} – ${fix2(displayMax)} ${label}`;
+      sliderMinLabel.textContent = `Min: ${fix2(displayMin)} ${label}`;
+      sliderMaxLabel.textContent = `Max: ${fix2(displayMax)} ${label}`;
+
+      updateTooltipVol();
+    }
+
+    function saveState(){
+      if(!currentAid || !data[currentAid]) return;
+      stateStore[currentAid] = {
+        volValue: inputVolume.value,
+        unitVolume: unitVolume.value,
+        sliderValue: slider.value,
+        displayUnit: slider.dataset.displayUnit || "",
+        factor: slider.dataset.factor || "1",
+        hasResults: (rc.style.display !== "none")
+      };
+    }
+
+    function restoreState(aid){
+      const st = stateStore[aid];
+      if(!st){
+        inputVolume.value = "";
+        unitVolume.value  = "hL";
+        setSliderRangeVol();
+        rp.style.display = "flex";
+        rc.style.display = "none";
+        moreInfoContainer.innerHTML="";
+        moreInfoContainer.style.display="none";
+        return;
+      }
+      inputVolume.value = st.volValue ?? "";
+      unitVolume.value  = st.unitVolume || "hL";
+      setSliderRangeVol();
+      if(st.sliderValue != null){
+        slider.value = st.sliderValue;
+        if(st.displayUnit) slider.dataset.displayUnit = st.displayUnit;
+        if(st.factor)      slider.dataset.factor      = st.factor;
+        updateTooltipVol();
+      }
+      if(st.hasResults && inputVolume.value){
+        doCalc(false);
+      }else{
+        rp.style.display = "flex";
+        rc.style.display = "none";
+        moreInfoContainer.innerHTML="";
+        moreInfoContainer.style.display="none";
+      }
+    }
+
+    function doCalc(save=true){
+      if(!currentAid || !data[currentAid]){
+        alert("Please choose a process aid.");
+        return;
+      }
+      const cfg = data[currentAid];
+      const vol = parseFloat(inputVolume.value);
+      if(!vol || vol<=0){
+        alert("Please enter a valid volume.");
+        return;
+      }
+
+      const volHL = (unitVolume.value==="hL") ? vol : vol*BBL_TO_HL;
+      const rateDisplay = parseFloat(slider.value);
+      const factor = parseFloat(slider.dataset.factor || "1") || 1;
+
+      const minRateHL = cfg.minRate;
+      const maxRateHL = cfg.maxRate;
+      const rateHL    = rateDisplay / factor;
+
+      const minTotal = volHL * minRateHL;
+      const maxTotal = volHL * maxRateHL;
+      const total    = volHL * rateHL;
+
+      rp.style.display="none";
+      rc.style.display="flex";
+
+      resVolValue.textContent = fix2(vol);
+      resVolUnit.textContent  = unitVolume.value;
+      resAidName.textContent  = currentAid;
+      resRangeMin.textContent = fix2(minTotal);
+      resRangeMax.textContent = fix2(maxTotal);
+
+      const dispUnitLabel = slider.dataset.displayUnit || cfg.unitLabel;
+      resUsageRate.textContent = `${fix2(rateDisplay)} ${dispUnitLabel}`;
+
+      const minL   = minTotal/1000;
+      const maxL   = maxTotal/1000;
+      const minGal = minTotal/ML_PER_USGAL;
+      const maxGal = maxTotal/ML_PER_USGAL;
+      const totalL = total/1000;
+      const totalGal = total/ML_PER_USGAL;
+
+      resSub1.textContent = `= ${fix2(minL)} – ${fix2(maxL)} L`;
+      resSub2.textContent = `= ${fix2(minGal)} – ${fix2(maxGal)} US gal`;
+
+      resDoseMain.textContent = `${fix2(total)} mL`;
+      resDoseSub1.textContent = `= ${fix2(totalL)} L`;
+      resDoseSub2.textContent = `= ${fix2(totalGal)} US gal`;
+
+      if(cfg.links && cfg.links.length){
+        let html = `<div style="font-weight:bold;margin-top:6px;margin-bottom:4px;">More info on:</div>`;
+        cfg.links.forEach(item=>{
+          html += `<div><a href="${item.url}" target="_blank">${item.label}</a></div>`;
+        });
+        moreInfoContainer.innerHTML = html;
+        moreInfoContainer.style.display="block";
+      }else{
+        moreInfoContainer.innerHTML="";
+        moreInfoContainer.style.display="none";
+      }
+
+      if(save) saveState();
+    }
+
+    function clearAll(){
+      if(currentAid && data[currentAid]){
+        delete stateStore[currentAid];
+      }
+      inputVolume.value="";
+      unitVolume.value="hL";
+      currentAid=null;
+      selectedAidLabel.textContent="...";
+      usageRangeText.textContent="";
+      sliderMinLabel.textContent="Min";
+      sliderMaxLabel.textContent="Max";
+      tooltipValue.textContent="";
+      rp.style.display="flex";
+      rc.style.display="none";
+      moreInfoContainer.innerHTML="";
+      moreInfoContainer.style.display="none";
+      step1Inner.style.display="none";
+      step1Placeholder.style.display="block";
+      pills.forEach(x=>x.classList.remove("active"));
+
+      const existing = fermentCalc.querySelector(".clarex-wrapper");
+      if(existing) existing.remove();
+      fermentGrid.style.display = "flex";
+      clarexActive = false;
+    }
+
+    unitVolume.addEventListener("change",()=>{
+      if(currentAid && data[currentAid]){
+        setSliderRangeVol();
+        saveState();
+      }
+    });
+    slider.addEventListener("input",()=>{
+      updateTooltipVol();
+      saveState();
+    });
+    slider.addEventListener("change",()=>{
+      updateTooltipVol();
+      saveState();
+    });
+    calcBtn.addEventListener("click",()=>doCalc(true));
+    clearBtn.addEventListener("click",clearAll);
+
+    pills.forEach(p=>{
+      p.addEventListener("click",()=>{
+        const newAid = p.dataset.aid;
+
+        if(newAid === "Clarex"){
+          if(currentAid && currentAid!=="Clarex" && data[currentAid]){
+            saveState();
+          }
+          currentAid = "Clarex";
+          pills.forEach(x=>x.classList.remove("active"));
+          p.classList.add("active");
+
+          fermentGrid.style.display = "none";
+          step1Inner.style.display="none";
+          step1Placeholder.style.display="none";
+          rp.style.display="none";
+          rc.style.display="none";
+
+          if(!clarexActive){
+            const blockHTML = buildClarexBlock();
+            fermentCalc.insertAdjacentHTML("beforeend", blockHTML);
+            initClarexLogic();
+            clarexActive = true;
+          }
+          return;
+        }
+
+        if(currentAid === newAid){
+          return;
+        }
+
+        if(currentAid === "Clarex"){
+          const existing = fermentCalc.querySelector(".clarex-wrapper");
+          if(existing) existing.remove();
+          fermentGrid.style.display = "flex";
+          clarexActive = false;
+        }else if(currentAid && data[currentAid]){
+          saveState();
+        }
+
+        currentAid = newAid;
+        pills.forEach(x=>x.classList.remove("active"));
+        p.classList.add("active");
+        selectedAidLabel.textContent=currentAid;
+
+        fermentGrid.style.display = "flex";
+        step1Placeholder.style.display="none";
+        step1Inner.style.display="block";
+        setSliderRangeVol();
+        restoreState(currentAid);
+      });
+    });
+  })();
+
+  initVolumeSection(finingEl, {
+    icon: "https://rahrbsg.com/wp-content/uploads/2025/11/BRITE.png",
+    title: "FINING",
+    data: finingData,
+    stateStore: finingState,
+    volumeLabel: "Finished Beer Volume:"
+  });
+})();
+
+/* ========= Deep-link anchors for each process-aid pill ========= */
+
+// Slugify pill names into URL-safe IDs, e.g. "Amylo 300" -> "amylo-300"
+function slugify(str){
+  return String(str)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+// Attach anchors to existing pills based on their parent tab
+function setupAidAnchors() {
+  // For each tab content panel (mash, boil, ferment, fining)
+  document.querySelectorAll('.tab-content').forEach(function(section) {
+    const tabId = section.id; // "mash", "boil", "ferment", "fining"
+    if (!tabId) return;
+
+    // Find all pills inside this section
+    const pills = section.querySelectorAll('.aid-pill');
+    pills.forEach(function(pill) {
+      // Use data-aid if present, otherwise fall back to button text
+      const rawName = pill.getAttribute('data-aid') || pill.textContent.trim();
+      if (!rawName) return;
+
+      const anchor = tabId + '-' + slugify(rawName); // e.g. "mash-amylo-300"
+      pill.dataset.anchor = anchor;
+      pill.id = anchor;
+
+      // When a pill is clicked, update URL hash but don't reload page
+      pill.addEventListener('click', function() {
+        if (history.replaceState) {
+          history.replaceState(null, '', '#' + anchor);
+        } else {
+          window.location.hash = '#' + anchor;
+        }
+      });
+    });
+  });
+}
+
+// Open the correct tab + pill when URL hash is set
+function handleHashNavigation() {
+  const hash = window.location.hash ? window.location.hash.slice(1) : '';
+  if (!hash) return;
+
+  const parts = hash.split('-');
+  const tabId = parts[0];
+  if (!tabId) return;
+
+  const tabBtn = document.querySelector('.tab[data-tab="' + tabId + '"]');
+  const tabPanel = document.getElementById(tabId);
+
+  if (tabBtn && tabPanel) {
+    document.querySelectorAll('.tab').forEach(function(t) {
+      t.classList.remove('active');
+    });
+    document.querySelectorAll('.tab-content').forEach(function(c) {
+      c.classList.remove('active');
+    });
+    tabBtn.classList.add('active');
+    tabPanel.classList.add('active');
+  }
+
+  const pill = document.querySelector('.tab-content#' + tabId + ' .aid-pill[data-anchor="' + hash + '"]');
+  if (pill) {
+    pill.click();
+  }
+
+  const wrapper = document.querySelector('.brew-calculators');
+  if (wrapper) {
+    wrapper.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+setupAidAnchors();
+handleHashNavigation();
+window.addEventListener('hashchange', handleHashNavigation);
+</script>
+</body>
+</html>
